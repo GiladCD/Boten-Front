@@ -35,14 +35,24 @@
       background: #3a1620; color: #ffc9d2; font-size: 14px; line-height: 1.45;
     }
     .help { margin-top: 28px; color: #7d8ea8; font-size: 13px; line-height: 1.55; }
+    .solo { background: #16a34a; margin: 0 0 6px; }
+    .solo:active { background: #12873d; }
+    .or { display: flex; align-items: center; gap: 12px; color: #5d6e88; font-size: 13px; margin: 22px 0; }
+    .or::before, .or::after { content: ""; flex: 1; height: 1px; background: #24324a; }
+    .note { color: #7d8ea8; font-size: 13px; margin: 0; text-align: center; }
   </style>
 </head>
 <body>
   <div class="card">
     <h1>OpenFront Friends</h1>
-    <p class="sub">Join a game hosted on a friend's PC</p>
+    <p class="sub">Play solo, or join a game hosted on a PC</p>
 
     <div class="error" id="error"></div>
+
+    <button class="solo" id="solo">Play solo</button>
+    <p class="note">Against bots, on this phone. No PC or internet needed.</p>
+
+    <div class="or">or join a PC</div>
 
     <label for="addr">Host address</label>
     <input id="addr" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"
@@ -107,6 +117,9 @@
     });
 
     document.getElementById("join").onclick = function () { go(input.value); };
+    document.getElementById("solo").onclick = function () {
+      location.href = "https://appassets.androidplatform.net/";
+    };
     input.addEventListener("keydown", function (e) { if (e.key === "Enter") go(input.value); });
 
     var params = new URLSearchParams(location.search);

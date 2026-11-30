@@ -14,19 +14,61 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * OpenFront Friends for Android: a full-screen browser for one thing, the
  * game served by a friend's PC (the desktop app's "Host"). It opens on a
  * small launcher page (assets/launcher.html) where you type the host's
  * address; the game itself is the same web page the desktop app shows.
+ *
+ * Solo needs no PC: the built game is packed in the APK (assets/game/) and
+ * served from SOLO_ORIGIN, a private https address only this app answers,
+ * so the page gets a secure context exactly as on a real website. OpenFront
+ * runs single-player games in the page itself; nothing else is needed.
  */
 public class MainActivity extends Activity {
 
     private static final String LAUNCHER = "file:///android_asset/launcher.html";
+    /** Reserved for apps' own content: never a real site. */
+    static final String SOLO_HOST = "appassets.androidplatform.net";
+    static final String SOLO_ORIGIN = "https://" + SOLO_HOST + "/";
+
+    private static final Map<String, String> MIME = new HashMap<>();
+    static {
+        MIME.put("html", "text/html");
+        MIME.put("js", "text/javascript");
+        MIME.put("mjs", "text/javascript");
+        MIME.put("css", "text/css");
+        MIME.put("json", "application/json");
+        MIME.put("svg", "image/svg+xml");
+        MIME.put("png", "image/png");
+        MIME.put("jpg", "image/jpeg");
+        MIME.put("jpeg", "image/jpeg");
+        MIME.put("webp", "image/webp");
+        MIME.put("gif", "image/gif");
+        MIME.put("ico", "image/x-icon");
+        MIME.put("mp3", "audio/mpeg");
+        MIME.put("ogg", "audio/ogg");
+        MIME.put("wav", "audio/wav");
+        MIME.put("woff", "font/woff");
+        MIME.put("woff2", "font/woff2");
+        MIME.put("ttf", "font/ttf");
+        MIME.put("wasm", "application/wasm");
+        MIME.put("txt", "text/plain");
+        MIME.put("md", "text/markdown");
+        MIME.put("xml", "application/xml");
+    }
 
     private WebView web;
 
@@ -69,11 +111,19 @@ public class MainActivity extends Activity {
     /** Keeps the game in the app; anything else opens in the browser. */
     private final class GameClient extends WebViewClient {
         @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            Uri url = request.getUrl();
+            if (!SOLO_HOST.equals(url.getHost())) return null;
+            return serveGameFile(url.getPath());
+        }
+
+        @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri url = request.getUrl();
             String current = view.getUrl();
             String scheme = url.getScheme();
             if ("file".equals(scheme)) return false;
+            if (SOLO_HOST.equals(url.getHost())) return false;
             Uri here = current == null ? null : Uri.parse(current);
             boolean sameHost = here != null
                     && url.getHost() != null
@@ -98,6 +148,33 @@ public class MainActivity extends Activity {
             String why = String.valueOf(error.getDescription());
             view.loadUrl(LAUNCHER + "?error=" + Uri.encode(why)
                     + "&host=" + Uri.encode(request.getUrl().toString()));
+        }
+    }
+
+    /**
+     * A file of the packed game, or a 404 for anything else (the server's
+     * multiplayer endpoints, which solo doesn't use).
+     */
+    private WebResourceResponse serveGameFile(String path) {
+        if (path == null || path.isEmpty() || path.equals("/")) path = "/index.html";
+        String asset = "game" + path;
+        int dot = path.lastIndexOf('.');
+        String ext = dot < 0 ? "" : path.substring(dot + 1).toLowerCase();
+        String mime = MIME.containsKey(ext) ? MIME.get(ext) : "application/octet-stream";
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Access-Control-Allow-Origin", "*");
+        headers.put("Cache-Control", "no-cache");
+        try {
+            InputStream in = getAssets().open(asset);
+            String charset = mime.startsWith("text/") || mime.endsWith("json")
+                    || mime.endsWith("javascript") || mime.endsWith("svg+xml") ? "utf-8" : null;
+            return new WebResourceResponse(mime, charset, 200, "OK", headers, in);
+        } catch (IOException missing) {
+            String body = path.equals("/index.html")
+                    ? "<h2 style='font-family:sans-serif'>This build has no solo game packed in.</h2>"
+                    : "not found";
+            return new WebResourceResponse("text/html", "utf-8", 404, "Not Found", headers,
+                    new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));
         }
     }
 

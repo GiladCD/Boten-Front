@@ -10,8 +10,8 @@ android {
         applicationId "io.openfront.friends"
         minSdk 24
         targetSdk 35
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "1.1"
     }
 
     // One fixed key (keys/friends.keystore.b64, decoded by the build), so
@@ -35,6 +35,13 @@ android {
             minifyEnabled false
             signingConfig friendsKey.exists() ? signingConfigs.friends : signingConfigs.debug
         }
+    }
+
+    // The packed game keeps its files in "_assets"; Android's default pattern
+    // skips folders starting with "_" (and dotfiles), which would leave solo
+    // with a blank page. Keep everything except version-control clutter.
+    androidResources {
+        ignoreAssetsPattern "!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~"
     }
 
     compileOptions {
