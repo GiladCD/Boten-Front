@@ -27,7 +27,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * OpenFront Friends for Android: a full-screen browser for one thing, the
+ * Boten Front for Android: a full-screen browser for one thing, the
  * game served by a friend's PC (the desktop app's "Host"). It opens on a
  * small launcher page (assets/launcher.html) where you type the host's
  * address; the game itself is the same web page the desktop app shows.

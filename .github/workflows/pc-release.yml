@@ -31,6 +31,6 @@ jobs:
             else
               gh release create "$tag" "$name" --latest=false \
                 --title "PC $version (Windows)" \
-                --notes "Windows version of OpenFront Friends. Download the zip, unzip it, and run OpenFront Friends.exe. Use it with the matching phone build."
+                --notes "Windows version of Boten Front. Download the zip, unzip it, and run Boten Front.exe. Use it with the matching phone build."
             fi
           done

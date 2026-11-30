@@ -41,10 +41,10 @@ jobs:
 
       - name: Publish the APK as a release
         run: |
-          cp app/build/outputs/apk/release/app-release.apk OpenFrontFriends.apk
-          gh release create "build-${{ github.run_number }}" OpenFrontFriends.apk \
-            --title "OpenFront Friends (build ${{ github.run_number }})" \
-            --notes "Tap OpenFrontFriends.apk below to download, then open it to install."
+          cp app/build/outputs/apk/release/app-release.apk BotenFront.apk
+          gh release create "build-${{ github.run_number }}" BotenFront.apk \
+            --title "Boten Front (build ${{ github.run_number }})" \
+            --notes "Tap BotenFront.apk below to download, then open it to install."
         env:
           GH_TOKEN: ${{ github.token }}
 

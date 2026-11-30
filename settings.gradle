@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "OpenFrontFriends"
+rootProject.name = "BotenFront"
 include ":app"

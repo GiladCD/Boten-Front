@@ -1,12 +1,12 @@
-# OpenFront Friends for Android
+# Boten Front for Android
 
-A full-screen app that joins a game hosted from the OpenFront Friends desktop
+A full-screen app that joins a game hosted from the Boten Front desktop
 app: a launcher page (type the host's address) plus a WebView showing the game.
 
 ## Getting the APK
 
 Every push to `main` builds the app on GitHub (Actions tab). The finished file
-appears under **Releases** as `OpenFrontFriends.apk`: tap it to download, then
+appears under **Releases** as `BotenFront.apk`: tap it to download, then
 open it to install (allow installing from that app the first time).
 If a build fails, the log is posted as an issue.
 
