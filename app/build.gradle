@@ -1,0 +1,46 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "io.openfront.friends"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "io.openfront.friends"
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+    }
+
+    // One fixed key (keys/friends.keystore.b64, decoded by the build), so
+    // every new version installs over the last. A hobby key for friends:
+    // not a secret, not for the Play Store.
+    def friendsKey = rootProject.file("keys/friends.keystore")
+    signingConfigs {
+        friends {
+            storeFile friendsKey
+            storePassword "openfront-friends"
+            keyAlias "friends"
+            keyPassword "openfront-friends"
+        }
+    }
+
+    buildTypes {
+        debug {
+            if (friendsKey.exists()) signingConfig signingConfigs.friends
+        }
+        release {
+            minifyEnabled false
+            signingConfig friendsKey.exists() ? signingConfigs.friends : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// No libraries: the app is one WebView activity on the Android framework.

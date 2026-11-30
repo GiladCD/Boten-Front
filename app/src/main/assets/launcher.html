@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>OpenFront Friends</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: #0b1220; color: #e8eef8; font-family: system-ui, -apple-system, Roboto, sans-serif;
+      padding: 24px;
+    }
+    .card { width: 100%; max-width: 420px; }
+    h1 { font-size: 26px; font-weight: 600; margin: 0 0 4px; }
+    .sub { color: #93a4bd; margin: 0 0 28px; font-size: 15px; }
+    label { display: block; font-size: 14px; color: #93a4bd; margin-bottom: 8px; }
+    input {
+      width: 100%; font-size: 18px; padding: 14px 16px; border-radius: 10px;
+      border: 1px solid #2a3a55; background: #121c2e; color: #fff; outline: none;
+    }
+    input:focus { border-color: #4f8cff; }
+    button {
+      width: 100%; margin-top: 14px; padding: 15px; font-size: 18px; font-weight: 600;
+      border: 0; border-radius: 10px; background: #2f6fed; color: #fff;
+    }
+    button:active { background: #255bd0; }
+    .recent { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+    .recent button {
+      width: auto; margin: 0; padding: 8px 12px; font-size: 14px; font-weight: 500;
+      background: #1a2840; color: #cfe0ff;
+    }
+    .error {
+      display: none; margin-bottom: 18px; padding: 12px 14px; border-radius: 10px;
+      background: #3a1620; color: #ffc9d2; font-size: 14px; line-height: 1.45;
+    }
+    .help { margin-top: 28px; color: #7d8ea8; font-size: 13px; line-height: 1.55; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>OpenFront Friends</h1>
+    <p class="sub">Join a game hosted on a friend's PC</p>
+
+    <div class="error" id="error"></div>
+
+    <label for="addr">Host address</label>
+    <input id="addr" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"
+           placeholder="192.168.1.20 or 85.12.34.56" />
+    <button id="join">Join</button>
+    <div class="recent" id="recent"></div>
+
+    <p class="help">
+      Use the address shown on the host's <b>Host</b> screen in the desktop app.
+      Same Wi-Fi: the local address (192.168…). Elsewhere: the public address,
+      with port 9000 forwarded on the host's router. Port 9000 is added for you.
+    </p>
+  </div>
+
+  <script>
+    var KEY = "openfront.hosts";
+
+    function load() {
+      try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { return []; }
+    }
+    function save(list) {
+      try { localStorage.setItem(KEY, JSON.stringify(list.slice(0, 5))); } catch (e) {}
+    }
+
+    // "192.168.1.20" -> "http://192.168.1.20:9000/", like the desktop app.
+    function normalize(text) {
+      var t = text.trim();
+      if (!t) return null;
+      if (!/^https?:\/\//i.test(t)) t = "http://" + t;
+      var u;
+      try { u = new URL(t); } catch (e) { return null; }
+      if (!u.port && u.protocol === "http:") u.port = "9000";
+      return u.protocol + "//" + u.host + "/";
+    }
+
+    function go(text) {
+      var url = normalize(text);
+      if (!url) { showError("That doesn't look like an address."); return; }
+      var host = url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+      var list = load().filter(function (h) { return h !== host; });
+      list.unshift(host);
+      save(list);
+      location.href = url;
+    }
+
+    function showError(msg) {
+      var el = document.getElementById("error");
+      el.textContent = msg;
+      el.style.display = "block";
+    }
+
+    var input = document.getElementById("addr");
+    var hosts = load();
+    if (hosts.length) input.value = hosts[0];
+
+    var recent = document.getElementById("recent");
+    hosts.forEach(function (h) {
+      var b = document.createElement("button");
+      b.textContent = h;
+      b.onclick = function () { go(h); };
+      recent.appendChild(b);
+    });
+
+    document.getElementById("join").onclick = function () { go(input.value); };
+    input.addEventListener("keydown", function (e) { if (e.key === "Enter") go(input.value); });
+
+    var params = new URLSearchParams(location.search);
+    if (params.get("error")) {
+      showError("Couldn't reach " + (params.get("host") || "the host") + " (" + params.get("error") +
+        "). Is the host app running and hosting? Same Wi-Fi? If so, allow the app through the Windows firewall on the host PC.");
+    }
+  </script>
+</body>
+</html>
