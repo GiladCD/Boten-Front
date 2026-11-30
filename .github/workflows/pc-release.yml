@@ -1,0 +1,36 @@
+name: Publish PC version
+
+# The Windows zip is too big for one file in git, so it is pushed in parts
+# under pc/. This joins them and publishes the zip as its own release.
+on:
+  push:
+    branches: [main]
+    paths: ["pc/**", ".github/workflows/pc-release.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Join the parts and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for base in $(ls pc/*.part* | sed 's/\.part[0-9]*$//' | sort -u); do
+            name=$(basename "$base")
+            cat "$base".part* > "$name"
+            version=$(echo "$name" | sed -n 's/.*-\(v[0-9]*\)\.zip$/\1/p')
+            tag="pc-$version"
+            if gh release view "$tag" >/dev/null 2>&1; then
+              gh release upload "$tag" "$name" --clobber
+            else
+              gh release create "$tag" "$name" --latest=false \
+                --title "PC $version (Windows)" \
+                --notes "Windows version of OpenFront Friends. Download the zip, unzip it, and run OpenFront Friends.exe. Use it with the matching phone build."
+            fi
+          done
