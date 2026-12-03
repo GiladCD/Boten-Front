@@ -10,8 +10,8 @@ android {
         applicationId "io.openfront.friends"
         minSdk 24
         targetSdk 35
-        versionCode 5
-        versionName "1.4"
+        versionCode 6
+        versionName "1.5"
     }
 
     // One fixed key (keys/friends.keystore.b64, decoded by the build), so
