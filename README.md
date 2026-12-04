@@ -1,5 +1,8 @@
 # Boten Front for Android
 
+**Source code:** https://github.com/GiladCD/BotenFrontIO (a fork of [OpenFront](https://github.com/openfrontio/OpenFrontIO), AGPL-3.0).
+
+
 A full-screen app that joins a game hosted from the Boten Front desktop
 app: a launcher page (type the host's address) plus a WebView showing the game.
 
