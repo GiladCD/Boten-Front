@@ -34,6 +34,46 @@ jobs:
           done
           base64 -d keys/friends.keystore.b64 > keys/friends.keystore
 
+      - name: Fetch Node.js for Android (nodejs-mobile), for hosting
+        run: |
+          gh release download v18.17.2 -R nodejs-mobile/nodejs-mobile -p "*android*" -D /tmp/nodejs-mobile
+          cd /tmp/nodejs-mobile && unzip -q *.zip
+          mkdir -p $GITHUB_WORKSPACE/app/libnode/bin
+          for abi in arm64-v8a armeabi-v7a; do
+            lib=$(find /tmp/nodejs-mobile -path "*/$abi/libnode.so" | head -1)
+            mkdir -p $GITHUB_WORKSPACE/app/libnode/bin/$abi
+            cp "$lib" $GITHUB_WORKSPACE/app/libnode/bin/$abi/
+          done
+          inc=$(dirname "$(find /tmp/nodejs-mobile -name node.h -path "*include*" | head -1)")
+          mkdir -p $GITHUB_WORKSPACE/app/libnode/include
+          cp -r "$inc" $GITHUB_WORKSPACE/app/libnode/include/node
+          ls -R $GITHUB_WORKSPACE/app/libnode | head -20
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      # nodejs-mobile is Node 18: make sure the host server starts on it.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+
+      - name: Check the phone host server starts on Node 18
+        run: |
+          set -o pipefail
+          cp -r app/src/main/assets/host /tmp/host
+          cd /tmp/host
+          SINGLE_PROCESS_HOST=1 GAME_ENV=dev NO_PUBLIC_LOBBIES=1 DOMAIN=localhost GIT_COMMIT=FRIENDS \
+            TURNSTILE_SITE_KEY=1x00000000000000000000AA \
+            API_KEY=WARNING_DEV_API_KEY_DO_NOT_USE_IN_PRODUCTION \
+            ADMIN_BOT_API_KEY=WARNING_DEV_ADMIN_BOT_KEY_DO_NOT_USE_IN_PRODUCTION \
+            node build/server/Host.mjs > /tmp/host.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf -o /dev/null localhost:3000/ && curl -s -o /dev/null localhost:3001/; then
+              echo "host server is up on $(node --version)"; kill %1; exit 0
+            fi
+            sleep 1
+          done
+          echo "host server did not start on Node 18"; tail -c 20000 /tmp/host.log | tee build.log; exit 1
+
       - name: Build
         run: |
           set -o pipefail
@@ -54,7 +94,7 @@ jobs:
           {
             echo "Build ${{ github.run_number }} failed. Last part of the log:"
             echo '```'
-            tail -c 50000 build.log 2>/dev/null || echo "(no build log)"
+            tail -c 50000 build.log 2>/dev/null || tail -c 50000 /tmp/host.log 2>/dev/null || echo "(no build log)"
             echo '```'
           } > report.md
           gh issue create --title "Build ${{ github.run_number }} failed" --body-file report.md

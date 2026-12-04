@@ -40,19 +40,45 @@
     .or { display: flex; align-items: center; gap: 12px; color: #5d6e88; font-size: 13px; margin: 22px 0; }
     .or::before, .or::after { content: ""; flex: 1; height: 1px; background: #24324a; }
     .note { color: #7d8ea8; font-size: 13px; margin: 0; text-align: center; }
+    .host { background: #7c3aed; margin: 0 0 6px; }
+    .host:active { background: #6a2fd0; }
+    .hostbox {
+      display: none; margin-top: 12px; padding: 14px; border-radius: 10px;
+      background: #121c2e; border: 1px solid #2a3a55; font-size: 14px; line-height: 1.5;
+    }
+    .hostbox .addr { font-size: 22px; font-weight: 600; color: #fff; margin: 6px 0; user-select: all; }
+    .hostbox .muted { color: #93a4bd; }
+    .hostbox .row { display: flex; gap: 10px; }
+    .hostbox .row button { margin-top: 12px; }
+    .stop { background: #3a1620; color: #ffc9d2; }
+    .stop:active { background: #4a1c28; }
   </style>
 </head>
 <body>
   <div class="card">
     <h1>Boten Front</h1>
-    <p class="sub">Play solo, or join a game hosted on a PC</p>
+    <p class="sub">Play solo, host for friends, or join a host</p>
 
     <div class="error" id="error"></div>
 
     <button class="solo" id="solo">Play solo</button>
     <p class="note">Against bots, on this phone. No PC or internet needed.</p>
 
-    <div class="or">or join a PC</div>
+    <div id="hostsection">
+      <div class="or">or host for friends</div>
+      <button class="host" id="host">Host on this phone</button>
+      <p class="note">Friends on the same Wi-Fi (or this phone's hotspot) join you.</p>
+      <div class="hostbox" id="hostbox">
+        <div id="hoststatus" class="muted"></div>
+        <div id="hostaddrs"></div>
+        <div class="row" id="hostbuttons" style="display:none">
+          <button id="hostplay">Open game</button>
+          <button id="hoststop" class="stop">Stop hosting</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="or">or join a host</div>
 
     <label for="addr">Host address</label>
     <input id="addr" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"
@@ -61,7 +87,8 @@
     <div class="recent" id="recent"></div>
 
     <p class="help">
-      Use the address shown on the host's <b>Host</b> screen in the desktop app.
+      Use the address shown on the host's <b>Host</b> screen (the desktop app, or
+      a phone hosting from this app).
       Same Wi-Fi: the local address (192.168…). Elsewhere: the public address,
       with port 9000 forwarded on the host's router. Port 9000 is added for you.
     </p>
@@ -121,6 +148,69 @@
       location.href = "https://appassets.androidplatform.net/";
     };
     input.addEventListener("keydown", function (e) { if (e.key === "Enter") go(input.value); });
+
+    // Hosting from this phone (the app's BotenHost bridge; absent elsewhere).
+    var hostApi = window.BotenHost;
+    var hostTimer = null;
+    if (!hostApi) {
+      document.getElementById("hostsection").style.display = "none";
+    } else {
+      document.getElementById("host").onclick = function () {
+        hostApi.start();
+        showHost();
+      };
+      document.getElementById("hostplay").onclick = function () {
+        location.href = "http://127.0.0.1:9000/";
+      };
+      document.getElementById("hoststop").onclick = function () {
+        hostApi.stop();
+        setTimeout(showHost, 300);
+      };
+      showHost();
+    }
+
+    function showHost() {
+      var st;
+      try { st = JSON.parse(hostApi.status()); } catch (e) { return; }
+      var box = document.getElementById("hostbox");
+      var status = document.getElementById("hoststatus");
+      var addrs = document.getElementById("hostaddrs");
+      var buttons = document.getElementById("hostbuttons");
+      var hostBtn = document.getElementById("host");
+      clearTimeout(hostTimer);
+      if (st.state === "idle" && !st.hosting) { box.style.display = "none"; return; }
+      box.style.display = "block";
+      addrs.innerHTML = "";
+      buttons.style.display = "none";
+      if (st.state === "failed") {
+        status.textContent = (st.message || "Hosting failed.") +
+          " Close the app fully and open it again to retry.";
+        hostBtn.textContent = "Host on this phone";
+        return;
+      }
+      if (st.state === "ready" && st.hosting) {
+        hostBtn.style.display = "none";
+        status.textContent = st.addresses.length
+          ? "Hosting. Friends tap Join and enter:"
+          : "Hosting, but this phone isn't on Wi-Fi. Join a Wi-Fi network or turn on its hotspot.";
+        st.addresses.forEach(function (a) {
+          var d = document.createElement("div");
+          d.className = "addr";
+          d.textContent = a.replace(/:9000$/, "");
+          addrs.appendChild(d);
+        });
+        buttons.style.display = "flex";
+        hostTimer = setTimeout(showHost, 3000);
+        return;
+      }
+      if (st.state === "ready" && !st.hosting) {
+        hostBtn.style.display = "block";
+        box.style.display = "none";
+        return;
+      }
+      status.textContent = st.message || "Starting…";
+      hostTimer = setTimeout(showHost, 600);
+    }
 
     var params = new URLSearchParams(location.search);
     if (params.get("error")) {

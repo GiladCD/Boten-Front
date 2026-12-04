@@ -10,8 +10,38 @@ android {
         applicationId "io.openfront.friends"
         minSdk 24
         targetSdk 35
-        versionCode 6
-        versionName "1.5"
+        versionCode 7
+        versionName "1.6"
+
+        // The embedded Node.js for hosting (nodejs-mobile, fetched by the
+        // build) exists for these; 64- and 32-bit ARM cover real phones.
+        ndk {
+            abiFilters "arm64-v8a", "armeabi-v7a"
+        }
+        externalNativeBuild {
+            cmake {
+                arguments "-DANDROID_STL=c++_shared"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path "src/main/cpp/CMakeLists.txt"
+        }
+    }
+
+    // libnode.so (per ABI) ships in the APK next to the bridge.
+    sourceSets {
+        main {
+            jniLibs.srcDirs = ["libnode/bin"]
+        }
+    }
+
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging true
+        }
     }
 
     // One fixed key (keys/friends.keystore.b64, decoded by the build), so
@@ -50,4 +80,5 @@ android {
     }
 }
 
-// No libraries: the app is one WebView activity on the Android framework.
+// No libraries: a WebView activity, the hosting service and a small native
+// bridge to nodejs-mobile, all on the Android framework.

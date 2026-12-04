@@ -1,9 +1,11 @@
 package io.openfront.friends;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -12,6 +14,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -24,7 +27,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * Boten Front for Android: a full-screen browser for one thing, the
@@ -36,6 +44,9 @@ import java.util.Map;
  * served from SOLO_ORIGIN, a private https address only this app answers,
  * so the page gets a secure context exactly as on a real website. OpenFront
  * runs single-player games in the page itself; nothing else is needed.
+ *
+ * Host runs the game server on this phone (HostService) for friends on the
+ * same Wi-Fi or this phone's hotspot; the host plays at 127.0.0.1:9000.
  */
 public class MainActivity extends Activity {
 
@@ -44,7 +55,7 @@ public class MainActivity extends Activity {
     static final String SOLO_HOST = "appassets.androidplatform.net";
     static final String SOLO_ORIGIN = "https://" + SOLO_HOST + "/";
 
-    private static final Map<String, String> MIME = new HashMap<>();
+    static final Map<String, String> MIME = new HashMap<>();
     static {
         MIME.put("html", "text/html");
         MIME.put("js", "text/javascript");
@@ -100,6 +111,7 @@ public class MainActivity extends Activity {
         WebView.setWebContentsDebuggingEnabled(true);
 
         web.setWebViewClient(new GameClient());
+        web.addJavascriptInterface(new HostBridge(), "BotenHost");
 
         if (savedInstanceState != null) {
             web.restoreState(savedInstanceState);
@@ -175,6 +187,53 @@ public class MainActivity extends Activity {
                     : "not found";
             return new WebResourceResponse("text/html", "utf-8", 404, "Not Found", headers,
                     new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));
+        }
+    }
+
+    /**
+     * What the launcher page calls (window.BotenHost) to host from this
+     * phone. It only starts and stops hosting and reports how it is going.
+     */
+    private final class HostBridge {
+        @JavascriptInterface
+        public void start() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33
+                        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    // For the "Hosting" notification; hosting works either way.
+                    requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 1);
+                }
+                HostService.start(MainActivity.this);
+            });
+        }
+
+        @JavascriptInterface
+        public void stop() {
+            runOnUiThread(() -> HostService.stop(MainActivity.this));
+        }
+
+        /** {"state": idle|starting|ready|failed, "hosting", "message", "addresses"} */
+        @JavascriptInterface
+        public String status() {
+            try {
+                JSONObject o = new JSONObject();
+                NodeRunner.State st = NodeRunner.state();
+                String proxyError = HostService.proxyError();
+                String state = st.name().toLowerCase(Locale.ROOT);
+                String message = NodeRunner.message();
+                if (!proxyError.isEmpty()) {
+                    state = "failed";
+                    message = proxyError;
+                }
+                o.put("state", state);
+                o.put("hosting", HostService.isHosting());
+                o.put("message", message);
+                o.put("addresses", new JSONArray(HostService.addresses()));
+                return o.toString();
+            } catch (JSONException e) {
+                return "{\"state\":\"failed\",\"message\":\"\"}";
+            }
         }
     }
 
