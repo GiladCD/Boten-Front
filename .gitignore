@@ -1,8 +1,9 @@
 .gradle/
-build/
+/build/
 app/build/
 local.properties
 .idea/
 *.iml
 keys/friends.keystore
 app/src/main/res/mipmap-*/
+app/libnode/
